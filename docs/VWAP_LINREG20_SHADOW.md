@@ -1,3 +1,17 @@
+# December 7 entry confirmation update (V3)
+Active rule: VWAP_PRICE_OR_LINREG20_SESSION_CROSS_SHADOW_V3_20261207.
+A confirmed, still-held completed-candle PRICE or LINREG20 session VWAP cross
+is sufficient entry confirmation. Do not require entry_open_evidence, a native
+forming candle, or the next candle's opening price. NATIVE_FORMING_BAR_NOT_RETURNED
+is informational and cannot block this shadow. No separate current-price/VWAP
+side recheck is applied when LINREG20 supplies the confirmed direction.
+Fresh reference quotes remain required for SPY/index projection. Fresh executable
+option quotes, metadata, events, spread economics, risk limits, entry windows,
+and standard management remain in force. Simulated option entries use current
+option quotes; never invent an underlying open or backdate a paper fill.
+Existing independent ledger and historical records are preserved. Baseline unchanged.
+
+## Prior V2 specification (native-open clauses superseded above)
 # December7 session-cross update
 Active rule: VWAP_PRICE_OR_LINREG20_SESSION_CROSS_SHADOW_V2_20261207.
 This replaces the fresh-cross-on-latest-candle rule described in the archived V1 notes below.

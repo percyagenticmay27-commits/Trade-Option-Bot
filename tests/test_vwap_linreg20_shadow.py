@@ -87,10 +87,23 @@ def guard_fixture():
  "reference_quotes":{"SPY":{"symbol":"SPY","price":"101","timestamp":now.isoformat()}}}}
  return item,research,now
 
-def test_existing_next_open_and_current_quote_guard_unchanged():
+@pytest.mark.parametrize("mode",["missing","wrong_side","provider_failure"])
+def test_confirmed_cross_does_not_require_native_open_or_price_side(mode):
  item,research,now=guard_fixture()
- assert entry_guard(item,research,now)[0]
- research["entry_open_evidence"]["SPY"]["open"]="90"
+ if mode=="missing":research={}
+ elif mode=="wrong_side":
+  research["entry_open_evidence"]["SPY"]["open"]="90"
+  research["market_context"]["reference_quotes"]["SPY"]["price"]="90"
+ else:
+  research["entry_open_evidence"]={}
+  research["native_open_collection_status"]="NATIVE_FORMING_BAR_NOT_RETURNED"
+ assert entry_guard(item,research,now)==(True,"CONFIRMED_SESSION_CROSS_NO_NATIVE_OPEN_REQUIRED")
+
+def test_entry_guard_requires_confirmed_held_cross():
+ item,research,now=guard_fixture()
+ item["status"]="WAIT"
+ assert not entry_guard(item,research,now)[0]
+ item["status"]="SIGNAL_OBSERVED";item["evidence"]["held_cross_sources"]=[]
  assert not entry_guard(item,research,now)[0]
 
 def test_own_ledger_and_no_baseline_changes(tmp_path):
@@ -108,6 +121,8 @@ def test_cycle_selects_fresh_post_cross_option_quotes_only(tmp_path,monkeypatch,
  from option_bot.providers.base import Availability
  from option_bot.domain import Decision
  item,research,now=guard_fixture();rows,_=fixture()
+ research.pop("entry_open_evidence",None)
+ research["native_open_collection_status"]="NATIVE_FORMING_BAR_NOT_RETURNED"
  at=(now-timedelta(minutes=1) if old_quote else now).isoformat()
  research.update(source="ROBINHOOD_MCP_RESEARCH",research_only=True,order_submission_enabled=False,generated_at_utc=now.isoformat())
  research["symbols"]={s:{"bar_source_symbol":"SPY","contracts":[

@@ -3,9 +3,8 @@ from datetime import timedelta,time
 from decimal import Decimal as D
 from zoneinfo import ZoneInfo
 from option_bot.indicators import session_vwap
-from option_bot.vwap_two_candle_signal import entry_guard
 ET=ZoneInfo("America/New_York")
-STRATEGY="VWAP_PRICE_OR_LINREG20_SESSION_CROSS_SHADOW_V2_20261207"
+STRATEGY="VWAP_PRICE_OR_LINREG20_SESSION_CROSS_SHADOW_V3_20261207"
 PREFIX="vwap_linreg20_shadow"
 
 def linreg_endpoint(values,length=20):
@@ -88,3 +87,17 @@ def evaluate(symbol,indicators,bars,now):
  out.update(status="SIGNAL_OBSERVED",reason="CURRENT_SESSION_VWAP_CROSS_STILL_VALID",
    direction=direction,candidate_option_types=["put"] if direction=="BULLISH" else ["call"])
  return out
+
+
+def entry_guard(item,research,now):
+ """A completed, held session cross is the entry confirmation for this shadow.
+
+ Native forming-bar opens and current-price/VWAP rechecks are not conditions.
+ Current reference quotes remain necessary downstream for index projection;
+ option fills still use fresh executable option quotes, never a synthetic open.
+ """
+ valid=(item.get("status")=="SIGNAL_OBSERVED" and
+        item.get("direction") in ("BULLISH","BEARISH") and
+        bool(item.get("evidence",{}).get("held_cross_sources")))
+ return valid,("CONFIRMED_SESSION_CROSS_NO_NATIVE_OPEN_REQUIRED" if valid else
+               "CONFIRMED_HELD_SESSION_CROSS_REQUIRED")

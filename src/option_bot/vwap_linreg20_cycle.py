@@ -150,7 +150,7 @@ def run_cycle(config,root:Path,now:datetime,*,strategy:str,allow_entries:bool,ev
    'open_count':len(paper['open']),'completed_count':len(paper['completed']),
    'realized_pnl':paper['realized_pnl'],'performance':performance,
    'execution_rejections':paper['execution_rejections'],
-   'baseline_untouched':True,'entry_model':'NEXT_REAL_BAR_OPEN_GUARD_THEN_FRESH_OPTION_QUOTES',
+   'baseline_untouched':True,'entry_model':'CONFIRMED_SESSION_CROSS_THEN_FRESH_OPTION_QUOTES_NO_NATIVE_OPEN',
    'shadow_option_positions_file':prefix+'/'+prefix+'_paper_ledger.json',
    'quote_source_file':snapshot.name}
  if feed_health is not None:report['research_feed_health']=feed_health
