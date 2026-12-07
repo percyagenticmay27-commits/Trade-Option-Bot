@@ -1,3 +1,23 @@
+# December7 session-cross update
+Active rule: VWAP_PRICE_OR_LINREG20_SESSION_CROSS_SHADOW_V2_20261207.
+This replaces the fresh-cross-on-latest-candle rule described in the archived V1 notes below.
+Search all completed native SPY5m candles from08:30CT/09:30ET to the current decision.
+Either REAL CLOSE price crossing VWAP OR LINREG20 fitted endpoint crossing VWAP qualifies.
+Both sources use each candle's then-available current-session VWAP. No intrabar/wick crossover guesses.
+At least2completed current-session bars; first-session VWAP reset alone is not a cross.
+Most recent cross across either series determines direction. If opposite crosses occur on the
+same candle, WAIT. The crossing series must STILL be strictly on that side at the current cycle.
+Touching VWAP does not qualify and earlier opposite signals do not revive.
+No EMA250/450, EMA50, VWAP slope, candle shape or opening-range gate is added.
+Retain actual original_cross_at, source, values and current decision_bar_close_at separately.
+Entry/quote freshness relates to the CURRENT decision candle/next real open, not old cross time.
+Fresh current bars <=60seconds after their close remain required. Existing scheduled checkpoints
+can now recognize a still-valid earlier session cross; no historical fills are inserted.
+Current underlying/open and all option legs must still meet existing quote/entry/risk gates.
+Session eligibility resets every NY trading day. Preserve old observations and P/L.
+Existing runner, separate ledger, risk limits, management and schedules unchanged.
+
+## Archived initial V1 specification (superseded entry trigger)
 # Option shadow: 20-period Linear Regression / VWAP cross
 Rule: VWAP_LINREG20_CROSS_SHADOW_V1_20261204. Replaces prior two-candle entry confirmation.
 Five-minute REAL SPY close-price least-squares regression line, length20, offset0.

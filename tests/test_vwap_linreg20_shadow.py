@@ -38,17 +38,18 @@ def test_bull_bear_cross_and_no_candle_shape_requirement(bear):
 def test_touch_equality_not_cross(monkeypatch):
  import option_bot.vwap_linreg20_signal as m
  rows,now=fixture()
- vals=iter([D(100),D(101)])
- monkeypatch.setattr(m,"linreg_endpoint",lambda *a:next(vals))
- monkeypatch.setattr(m,"session_vwap",lambda *a:[D(99),D(100),D(101)])
- assert evaluate("SPX",None,rows,now)["status"]=="WAIT"
-
-def test_already_above_is_not_new_cross(monkeypatch):
- import option_bot.vwap_linreg20_signal as m
- rows,now=fixture();vals=iter([D(101),D(102)])
- monkeypatch.setattr(m,"linreg_endpoint",lambda *a:next(vals))
+ rows=[replace(b,close=D(100),open=D(100)) for b in rows]
+ monkeypatch.setattr(m,"linreg_endpoint",lambda *a:D(100))
  monkeypatch.setattr(m,"session_vwap",lambda *a:[D(100)]*3)
  assert evaluate("SPX",None,rows,now)["status"]=="WAIT"
+
+def test_already_above_without_any_session_cross_is_not_entry(monkeypatch):
+ import option_bot.vwap_linreg20_signal as m
+ rows,now=fixture();rows=[replace(b,close=D(100),open=D(100)) for b in rows]
+ monkeypatch.setattr(m,"linreg_endpoint",lambda *a:D(101))
+ monkeypatch.setattr(m,"session_vwap",lambda *a:[D(100)]*3)
+ assert evaluate("SPX",None,rows,now)["status"]=="WAIT"
+
 
 def test_no_vwap_slope_gate(monkeypatch):
  import option_bot.vwap_linreg20_signal as m
@@ -133,3 +134,54 @@ def test_cycle_selects_fresh_post_cross_option_quotes_only(tmp_path,monkeypatch,
  run_cycle(configuration(tmp_path),tmp_path,now,strategy=STRATEGY,allow_entries=True,
  events={"trade_date":now.date().isoformat(),"scheduled_calendar_status":"AVAILABLE","event_gate":"CLEAR"})
  assert len(seen)==expected
+
+def session_fixture(closes):
+ prior=[Bar(DAY-timedelta(days=1)+timedelta(minutes=i*5),D(100),D(101),D(99),D(100),1000) for i in range(20)]
+ today=[Bar(DAY+timedelta(minutes=i*5),D(str(x)),D(str(x))+1,D(str(x))-1,D(str(x)),1000) for i,x in enumerate(closes)]
+ return prior+today,DAY+timedelta(minutes=5*len(today),seconds=20)
+
+def test_price_cross_alone_remains_valid_at_later_cycle(monkeypatch):
+ import option_bot.vwap_linreg20_signal as m
+ rows,now=session_fixture([100,101,102,103])
+ monkeypatch.setattr(m,"linreg_endpoint",lambda *a:D(90))
+ r=evaluate("SPX",None,rows,now)
+ assert r["direction"]=="BULLISH" and r["status"]=="SIGNAL_OBSERVED"
+ assert r["evidence"]["held_cross_sources"]==["PRICE"]
+ assert r["evidence"]["cross_reused_at_later_cycle"]
+ assert r["evidence"]["original_cross_at"]==(DAY+timedelta(minutes=10)).isoformat()
+ assert r["evidence"]["next_bar_start"]==(DAY+timedelta(minutes=20)).isoformat()
+
+def test_linreg_cross_alone_remains_valid_at_later_cycle(monkeypatch):
+ import option_bot.vwap_linreg20_signal as m
+ rows,now=session_fixture([100,100,100,100]);values=iter(map(D,[99,101,102,103]))
+ monkeypatch.setattr(m,"linreg_endpoint",lambda *a:next(values))
+ r=evaluate("SPX",None,rows,now)
+ assert r["direction"]=="BULLISH" and r["evidence"]["held_cross_sources"]==["LINREG20"]
+
+def test_newer_opposite_cross_replaces_earlier_cross(monkeypatch):
+ import option_bot.vwap_linreg20_signal as m
+ rows,now=session_fixture([100,101,102,99])
+ monkeypatch.setattr(m,"linreg_endpoint",lambda *a:D(90))
+ r=evaluate("SPX",None,rows,now)
+ assert r["direction"]=="BEARISH"
+ assert r["evidence"]["original_cross_at"]==(DAY+timedelta(minutes=20)).isoformat()
+
+def test_touching_vwap_after_cross_does_not_reuse_old_direction(monkeypatch):
+ import option_bot.vwap_linreg20_signal as m
+ rows,now=session_fixture([100,101,102,101])
+ monkeypatch.setattr(m,"linreg_endpoint",lambda *a:D(90))
+ r=evaluate("SPX",None,rows,now)
+ assert r["reason"]=="MOST_RECENT_SESSION_CROSS_NOT_STILL_HELD"
+
+def test_same_bar_opposing_crosses_wait(monkeypatch):
+ import option_bot.vwap_linreg20_signal as m
+ rows,now=session_fixture([100,101]);values=iter(map(D,[100,99]))
+ monkeypatch.setattr(m,"linreg_endpoint",lambda *a:next(values))
+ assert evaluate("SPX",None,rows,now)["reason"]=="OPPOSING_PRICE_AND_LINREG_CROSSES_ON_SAME_BAR"
+
+def test_cross_does_not_carry_into_next_session(monkeypatch):
+ import option_bot.vwap_linreg20_signal as m
+ rows,now=session_fixture([100,101,102])
+ monkeypatch.setattr(m,"linreg_endpoint",lambda *a:D(90))
+ r=evaluate("SPX",None,rows,now+timedelta(days=1))
+ assert r["status"]=="WAIT" and r["reason"]=="TWO_CURRENT_SESSION_CLOSES_REQUIRED"

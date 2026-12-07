@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from option_bot.indicators import session_vwap
 from option_bot.vwap_two_candle_signal import entry_guard
 ET=ZoneInfo("America/New_York")
-STRATEGY="VWAP_LINREG20_CROSS_SHADOW_V1_20261204"
+STRATEGY="VWAP_PRICE_OR_LINREG20_SESSION_CROSS_SHADOW_V2_20261207"
 PREFIX="vwap_linreg20_shadow"
 
 def linreg_endpoint(values,length=20):
@@ -45,18 +45,46 @@ def evaluate(symbol,indicators,bars,now):
  if not 0<=(now-end).total_seconds()<=60:
   out["reason"]="NEXT_BAR_ENTRY_WINDOW_MISSED";return out
  closes=[b.close for b in rows]
- previous=linreg_endpoint(closes[:-1]);current=linreg_endpoint(closes);vw=session_vwap(today)
+ vw=session_vwap(today)
+ first_index=len(rows)-len(today)
+ lr=[linreg_endpoint(closes[:i+1]) if i>=19 else None for i in range(first_index,len(rows))]
  out["evidence"]=dict(next_bar_start=end.isoformat(),
    previous_bar_start=today[-2].timestamp.isoformat(),confirmation_bar_start=today[-1].timestamp.isoformat(),
    confirmation_bar_close_at=end.isoformat(),price_close=str(today[-1].close),
-   linreg20=str(current),linreg20_previous=str(previous),vwap=str(vw[-1]),vwap_previous=str(vw[-2]),
+   linreg20=str(lr[-1]) if lr[-1] is not None else None,
+   linreg20_previous=str(lr[-2]) if lr[-2] is not None else None,
+   vwap=str(vw[-1]),vwap_previous=str(vw[-2]),
    linreg_source="REAL_CLOSE",linreg_length=20,linreg_offset=0,timeframe="5minute",
    regression_history_session="NY_RTH_INCLUDING_PRIOR_SESSIONS",vwap_session="CURRENT_NY_RTH",
+   eligibility_window_start=today[0].timestamp.isoformat(),
+   cross_policy="MOST_RECENT_CURRENT_SESSION_PRICE_OR_LINREG_CROSS_STILL_HELD",
    ema250_450_filter=False,ema50_entry_filter=False,vwap_slope_required=False,
    candle_body_wick_filters=False,opening_range_filter=False,heikin_ashi=False)
- bullish=previous<=vw[-2] and current>vw[-1]
- bearish=previous>=vw[-2] and current<vw[-1]
- if bullish or bearish:
-  out.update(status="SIGNAL_OBSERVED",reason="LINREG20_CROSSED_ABOVE_VWAP" if bullish else "LINREG20_CROSSED_BELOW_VWAP",
-    direction="BULLISH" if bullish else "BEARISH",candidate_option_types=["put"] if bullish else ["call"])
+ events=[]
+ for i in range(1,len(today)):
+  at=today[i].timestamp+timedelta(minutes=5)
+  for source,previous,current in [
+    ("PRICE",today[i-1].close,today[i].close),("LINREG20",lr[i-1],lr[i])]:
+   if previous is None or current is None:continue
+   direction=("BULLISH" if previous<=vw[i-1] and current>vw[i] else
+              "BEARISH" if previous>=vw[i-1] and current<vw[i] else None)
+   if direction:events.append(dict(source=source,direction=direction,
+     crossed_at=at.isoformat(),cross_bar_start=today[i].timestamp.isoformat(),
+     value=str(current),vwap=str(vw[i])))
+ out["evidence"]["session_cross_count"]=len(events)
+ if not events:
+  out["reason"]="NO_PRICE_OR_LINREG_VWAP_CROSS_SINCE_SESSION_OPEN";return out
+ last_at=events[-1]["crossed_at"];last=[e for e in events if e["crossed_at"]==last_at]
+ out["evidence"]["latest_crosses"]=last
+ if len({e["direction"] for e in last})!=1:
+  out["reason"]="OPPOSING_PRICE_AND_LINREG_CROSSES_ON_SAME_BAR";return out
+ direction=last[0]["direction"];values={"PRICE":today[-1].close,"LINREG20":lr[-1]}
+ held=[e["source"] for e in last if values[e["source"]] is not None and (
+     values[e["source"]]>vw[-1] if direction=="BULLISH" else values[e["source"]]<vw[-1])]
+ if not held:
+  out["reason"]="MOST_RECENT_SESSION_CROSS_NOT_STILL_HELD";return out
+ out["evidence"].update(original_cross_at=last_at,held_cross_sources=held,
+   decision_bar_close_at=end.isoformat(),cross_reused_at_later_cycle=last_at!=end.isoformat())
+ out.update(status="SIGNAL_OBSERVED",reason="CURRENT_SESSION_VWAP_CROSS_STILL_VALID",
+   direction=direction,candidate_option_types=["put"] if direction=="BULLISH" else ["call"])
  return out
