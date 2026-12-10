@@ -90,6 +90,9 @@ class SetupEvaluator:
         if not evidence.available:
             return EvaluatedSetup.unavailable(symbol, evidence.reason_codes)
         def setup_score(structure):
+            if structure is StructureType.BROKEN_WING_BUTTERFLY:
+                score = evidence.bullish_score if getattr(structure_config, "bias", None) == "BULLISH" else evidence.bearish_score
+                return score if score is not None else evidence.direction_score
             if structure in {StructureType.CALL_CREDIT_SPREAD, StructureType.PUT_DEBIT_SPREAD}:
                 return evidence.bearish_score if evidence.bearish_score is not None else evidence.direction_score
             if structure in {StructureType.PUT_CREDIT_SPREAD, StructureType.CALL_DEBIT_SPREAD}:
@@ -275,6 +278,7 @@ def evaluate_live_scan(
     directional_credit_only: bool = False,
     call_debit_enabled: bool = False,
     bollinger_condor: bool = False,
+    structure_generator: Callable | None = None,
 ) -> tuple[EvaluatedSetup, ...]:
     """Read Alpaca evidence and evaluate every governed symbol without submitting orders."""
     if as_of.tzinfo is None:
@@ -307,10 +311,10 @@ def evaluate_live_scan(
             continue
         symbol_max_loss = max_loss_for_symbol(symbol) if max_loss_for_symbol else max_loss
         evaluator = SetupEvaluator(
-            score=evidence_engine.score, generate=StructureGenerator.generate,
+            score=evidence_engine.score, generate=structure_generator or StructureGenerator.generate,
             trade_threshold=trade_threshold, watch_threshold=watch_threshold,
             max_loss=symbol_max_loss, score_advisory=score_advisory,
-            bullish_profit_liquidity_ranking=call_debit_enabled,
+            bullish_profit_liquidity_ranking=call_debit_enabled and structure_generator is None,
         )
         # Robinhood research is intentionally read first.  It supplies the opening
         # snapshot/context but never receives order authority.
