@@ -1,4 +1,6 @@
 """Natural-price, three-leg directional credit broken-wing butterflies only."""
+import json
+from datetime import datetime
 from decimal import Decimal as D
 from option_bot.domain import Money,StructureType,TradeCandidate,TradeSide
 from option_bot.payoff import PayoffProfile
@@ -8,7 +10,20 @@ from option_bot.providers.base import Availability
 def generate(surface,evidence,c):
  if surface.availability is not Availability.AVAILABLE or c.bias not in {"BULLISH","BEARISH"}:
   return StructureGeneration((StructureAttempt(D(".25"),False,frozenset({"BWB_DIRECTIONAL_SIGNAL_REQUIRED"})),))
- up=c.bias=="BULLISH";right="PUT" if up else "CALL";attempts=[]
+ up=c.bias=="BULLISH"
+ spot=None
+ if up:
+  try:
+   context=json.loads((surface.evidence or {})['market_context_json'])
+   quote=context['reference_quotes'][surface.symbol]
+   spot=D(str(quote['price']))
+   stamp=datetime.fromisoformat(quote['timestamp'].replace('Z','+00:00'))
+   received=max(x.received_time for x in surface.contracts)
+   if quote['symbol']!=surface.symbol or not spot.is_finite() or spot<=0 or not -5<=(received-stamp).total_seconds()<=60:
+    raise ValueError('invalid reference')
+  except (ValueError,KeyError,TypeError,ArithmeticError):
+   return StructureGeneration((StructureAttempt(D('.25'),False,frozenset({'BWB_FRESH_INDEX_SPOT_REQUIRED'})),))
+ right="PUT" if up else "CALL";attempts=[]
  contracts=[x for x in surface.contracts if x.right==right and x.expiration==surface.expiration]
  bodies=[x for x in contracts if D(".08")<=abs(D(x.delta))<=D(".25") and (D(x.delta)<0 if up else D(x.delta)>0)]
  max_width=D("20") if surface.symbol=="SPX" else D("3")
@@ -22,12 +37,23 @@ def generate(surface,evidence,c):
     if not (lw>uw if up else uw>lw):continue
     reasons=_quality_reasons(lo,c)|_quality_reasons(body,c)|_quality_reasons(hi,c)
     if body.bid_size<2 or body.ask_size<2:reasons.add("BWB_BODY_SIZE_TWO_REQUIRED")
-    if (up and (b>=c.support or b>=c.expected_lower)) or (not up and (b<=c.resistance or b<=c.expected_upper)):
+    if up:
+     # Peak at/just below confirmed support, within one narrow-wing width.
+     # Current spot must be at/above the higher long put: rally-side credit.
+     if b>=spot or D(hi.strike)>spot:reasons.add('BWB_PUT_TENT_MUST_BE_BELOW_SPOT')
+     if c.support>=spot or b>c.support or c.support-b>uw:
+      reasons.add('BWB_BODY_MUST_BE_NEAR_CONFIRMED_SUPPORT')
+    elif b<=c.resistance or b<=c.expected_upper:
      reasons.add("TECHNICAL_CLEARANCE_REJECTED")
     credit=D(body.bid)*2-D(lo.ask)-D(hi.ask)
     observed=dict(structure="BROKEN_WING_BUTTERFLY",bias=c.bias,right=right,
       strikes=[lo.strike,body.strike,hi.strike],quantities=[1,2,1],lower_width=str(lw),upper_width=str(uw),
       net_credit=str(credit),probability_proxy=str(1-target),
+      placement_policy='PUT_PEAK_BELOW_SPOT_NEAR_SUPPORT_V2' if up else 'BEAR_CALL_CLEARANCE_V1',
+      current_index_spot=str(spot) if spot is not None else None,
+      confirmed_support=str(c.support) if up else None,
+      body_distance_below_support=str(c.support-b) if up else None,
+      body_distance_below_spot=str(spot-b) if up else None,
       probability_notice="Conservative short-body delta proxy; not calibrated win probability.")
     candidate=None
     if credit<=0:reasons.add("BWB_POSITIVE_NATURAL_CREDIT_REQUIRED")
@@ -48,6 +74,8 @@ def generate(surface,evidence,c):
      except (ValueError,ArithmeticError):reasons.add("INVALID_PAYOFF")
     attempts.append(StructureAttempt(target,not reasons,frozenset(reasons),candidate,observed))
  if not attempts:attempts=[StructureAttempt(D(".25"),False,frozenset({"BWB_THREE_COMPATIBLE_STRIKES_REQUIRED"}))]
- # Same signal, prefer the smallest loss exposure, then natural credit/risk.
- attempts.sort(key=lambda a:(a.candidate is not None,-D(a.observed.get("maximum_loss","999999")) if a.observed else D("-999999")),reverse=True)
+ # Eligible bullish bodies nearest confirmed support first; then smaller risk.
+ attempts.sort(key=lambda a:(a.candidate is not None,
+  -D(a.observed.get('body_distance_below_support') or '0') if up and a.observed else D(0),
+  -D(a.observed.get('maximum_loss','999999')) if a.observed else D('-999999')),reverse=True)
  return StructureGeneration(tuple(attempts))
