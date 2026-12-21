@@ -2,7 +2,7 @@
 set -euo pipefail
 
 APP_ROOT=/home/tradebot/Trade-Option-Bot
-LOCK_FILE=/run/user/$(id -u)/trade-option-bot.lock
+LOCK_FILE="$APP_ROOT/results/.option_runtime.lock"
 COMMAND=${1:-health}
 export ROBINHOOD_RESEARCH_SNAPSHOT_PATH="${ROBINHOOD_RESEARCH_SNAPSHOT_PATH:-$APP_ROOT/results/robinhood_option_research.json}"
 if (( $# )); then

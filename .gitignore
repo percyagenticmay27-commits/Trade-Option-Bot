@@ -7,3 +7,9 @@ __pycache__/
 *.sqlite3
 results/*
 !results/.gitkeep
+
+# Isolated market-data collector dependencies
+.venv-ops/
+
+.ops-private/
+.ops-checkpoints/

@@ -1,0 +1,18 @@
+[Unit]
+Description=OPTION-001 independent collection and paper-management watchdog
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=tradebot
+Group=tradebot
+WorkingDirectory=/home/tradebot/Trade-Option-Bot
+Environment=OPTION_BOT_TIMEZONE=America/New_York
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/home/tradebot/Trade-Option-Bot/.venv/bin/python -m option_bot.ops_runner watchdog
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/tradebot/Trade-Option-Bot/results

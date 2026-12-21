@@ -545,6 +545,8 @@ def build_scan_report(
     }
     if paper_result is not None:
         apply_paper_result(summary, positions, paper_result)
+    from option_bot.operations import attach_health
+    attach_health(summary, output_dir)
     bundle = ReportBundle(summary, rows, positions, experience)
     output_dir.mkdir(parents=True, exist_ok=True)
     _write(output_dir / "option_001_summary.json", summary)
@@ -614,6 +616,8 @@ def refresh_paper_reports(output_dir, result):
         summary['baseline_index_health']=='DEGRADED' else
         'HEALTHY' if summary['management_execution_health']=='HEALTHY' and
         summary['baseline_index_health']=='HEALTHY' else 'PENDING')
+    from option_bot.operations import attach_health
+    attach_health(summary, output_dir)
     _write(output_dir / "option_001_summary.json", summary)
     _write(output_dir / "option_001_positions.json", positions)
     bundle = ReportBundle(summary, leaderboard["leaderboard"], positions, experience)

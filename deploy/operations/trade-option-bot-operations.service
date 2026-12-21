@@ -1,0 +1,28 @@
+[Unit]
+Description=OPTION-001 market-data collection, recovery and local paper management
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tradebot
+Group=tradebot
+WorkingDirectory=/home/tradebot/Trade-Option-Bot
+EnvironmentFile=-/etc/trade-option-bot.env
+Environment=OPTION_BOT_TIMEZONE=America/New_York
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/home/tradebot/Trade-Option-Bot/.venv-ops/bin/python -m option_bot.ops_service
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=20
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/tradebot/Trade-Option-Bot/results /home/tradebot/Trade-Option-Bot/.ops-private
+
+[Install]
+WantedBy=multi-user.target

@@ -38,6 +38,7 @@ class DashboardRenderer:
             history_section = "<section class='panel'><h2>Decision history</h2><p>Timestamped rules, observed values, rejection reasons and paper execution outcomes.</p>" + links + "</section>"
         content = f"""
 <div class="paper-banner" role="status">PAPER TRADING ONLY — no live orders or capital movement</div>
+<section class="panel" style="margin-top:18px" aria-label="Collection and recovery"><h2>Collection and recovery</h2><p data-ops-status role="status">Checking current collection, entry scanning and management heartbeats. Historical reports do not establish current feed health.</p><div class="table-wrap"><table><thead><tr><th>Paper book</th><th>Entry evaluation</th><th>Management</th><th>Reason</th></tr></thead><tbody data-ops-books></tbody></table></div></section>
 <header class="hero"><div><h1>OPTION-001</h1><p>Evidence-driven 0DTE options</p></div><div class="session"><strong>Market session</strong><br>{_value(summary['market_session'])}<br>{html.escape(summary['trade_date'])} ET</div></header>
 <section class="grid primary" aria-label="Primary opportunities"><article class="card decision"><h2>Best neutral setup</h2><div class="metric">{_value(summary['best_neutral'])}</div><p class="muted">Condor or butterfly only when range evidence qualifies.</p></article><article class="card decision"><h2>Best directional setup</h2><div class="metric">{_value(summary['best_directional'])}</div><p class="muted">Debit or credit spread only when direction evidence qualifies.</p></article></section>
 <section class="grid lifecycle"><article class="card"><h2>Selected trades</h2><div class="metric">{summary['selected_count']}</div></article><article class="card"><h2>Open positions</h2><div class="metric">{summary['open_count']}</div></article><article class="card"><h2>Completed trades</h2><div class="metric">{summary['completed_count']}</div></article></section>
@@ -49,4 +50,5 @@ class DashboardRenderer:
         template = (ROOT / "templates/dashboard.html.j2").read_text(encoding="utf-8")
         style = (ROOT / "static/option-bot.css").read_text(encoding="utf-8")
         script = (ROOT / "static/option-bot.js").read_text(encoding="utf-8")
+        script += "\n" + (ROOT / "static/operations-status.js").read_text(encoding="utf-8")
         return template.replace("{{STYLE}}", style).replace("{{CONTENT}}", content).replace("{{SCRIPT}}", script)
