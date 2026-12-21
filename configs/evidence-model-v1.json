@@ -1,0 +1,19 @@
+{
+  "version": "evidence-model-v1",
+  "weights": {
+    "vwap": 20,
+    "ema": 20,
+    "structure": 20,
+    "adx": 10,
+    "relative_volume": 10,
+    "market_alignment": 20
+  },
+  "trade_threshold": 75,
+  "watch_threshold": 55,
+  "neutral_adx_max": 20,
+  "neutral_chop_min": 55,
+  "directional_scoring_policy": "SYMMETRIC_BULL_BEAR_STRUCTURE_MATCHED",
+  "technical_score_policy": "ADVISORY_DIRECTION_AND_RANKING",
+  "candidate_collection_policy": "DIRECTION_FIRST_CREDIT_PLUS_CALL_DEBIT_V2",
+  "bollinger_condor_policy": "BB20_5MIN_2SIGMA_PLUS_020_V1"
+}

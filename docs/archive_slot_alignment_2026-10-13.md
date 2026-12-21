@@ -1,0 +1,1 @@
+Archive slot alignment: accepted slots now include 0845, 0900, 0915 and 0930, retaining legacy slots. No strategy, quote, metadata or execution rule changed. Verified by archiving the current 0900 scan. Initial CLI rejection retained in results/option_001_archive_failure_2026-10-13_0900.json.

@@ -1,0 +1,8 @@
+[Unit]
+Description=OPTION-001 paper expiration reconciliation after NY session close
+[Service]
+Type=oneshot
+WorkingDirectory=/home/tradebot/Trade-Option-Bot
+Environment=OPTION_BOT_TIMEZONE=America/New_York
+ExecStart=/home/tradebot/Trade-Option-Bot/.venv/bin/python /home/tradebot/Trade-Option-Bot/scripts/reconcile_session_expiration.py
+NoNewPrivileges=true

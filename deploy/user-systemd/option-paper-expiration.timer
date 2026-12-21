@@ -1,0 +1,9 @@
+[Unit]
+Description=Reconcile paper expiry at regular and early NY session close
+[Timer]
+OnCalendar=Mon..Fri *-*-* 13,16:00:02 America/New_York
+AccuracySec=1s
+Persistent=true
+Unit=option-paper-expiration.service
+[Install]
+WantedBy=timers.target

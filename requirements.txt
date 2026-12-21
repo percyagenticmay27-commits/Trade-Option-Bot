@@ -1,0 +1,4 @@
+# Runtime dependencies are added only when the owning module is implemented.
+
+exchange-calendars==4.13.2
+pandas>=1.5,<3

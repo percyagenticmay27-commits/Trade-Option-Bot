@@ -1,0 +1,35 @@
+{
+  "module_id": "OPTION-001",
+  "strategy_type": "0DTE_OPTIONS",
+  "symbols": [
+    "NVDA",
+    "GOOGL",
+    "AAPL",
+    "MSFT",
+    "AMZN",
+    "META",
+    "AVGO",
+    "TSLA",
+    "SPX",
+    "XSP",
+    "MRUT",
+    "MBTX",
+    "DJX"
+  ],
+  "max_loss_per_trade": "100.00",
+  "spx_max_loss_per_trade": "500.00",
+  "max_daily_defined_loss": "500.00",
+  "max_daily_entries": 2,
+  "entry_start": "09:45",
+  "entry_end": "12:00",
+  "mandatory_exit": "15:30",
+  "enabled_strategy_types": [
+    "0DTE_OPTIONS"
+  ],
+  "market_data_provider": "ROBINHOOD_MCP_RESEARCH",
+  "order_submission_enabled": false,
+  "event_risk_window": {
+    "before_minutes": 30,
+    "after_minutes": 30
+  }
+}

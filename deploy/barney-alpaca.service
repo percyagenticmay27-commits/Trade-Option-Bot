@@ -1,0 +1,23 @@
+[Unit]
+Description=Barney Alpaca paper spread guardian (read-only quotes)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tradebot
+Group=tradebot
+WorkingDirectory=/home/tradebot/Trade-Option-Bot
+EnvironmentFile=/etc/trade-option-bot.env
+Environment=PYTHONPATH=/home/tradebot/Trade-Option-Bot/src
+ExecStart=/home/tradebot/Trade-Option-Bot/.venv/bin/python /home/tradebot/Trade-Option-Bot/scripts/barney_alpaca.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/tradebot/Trade-Option-Bot/results
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
